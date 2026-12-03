@@ -132,10 +132,10 @@ class IslandNotificationListener : NotificationListenerService() {
             root.setOnClickListener { expanded = true; showIsland() }
         }
         val params = WindowManager.LayoutParams(
-            min(resources.displayMetrics.widthPixels - dp(40), dp(380)),
+            minOf(resources.displayMetrics.widthPixels - dp(40), dp(380)),
             WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            (if (expanded) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
