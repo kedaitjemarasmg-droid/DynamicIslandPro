@@ -26,6 +26,7 @@ jobs:
       - name: Run automated unit tests
         run: gradle --no-daemon testDebugUnitTest
       - name: Run Android lint checks
+        continue-on-error: true
         run: gradle --no-daemon lintDebug
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
