@@ -170,7 +170,7 @@ class MainActivity : Activity() {
         val label = TextView(this).apply { textSize = 13f; setTextColor(Color.WHITE) }
         card.addView(label)
         val seek = SeekBar(this).apply {
-            max = max - min
+            this.max = max - min
             progress = (prefs.getInt(key, default).coerceIn(min, max) - min)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
