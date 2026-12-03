@@ -48,6 +48,8 @@ class IslandNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        // Never show the app own foreground/service notification inside its own island.
+        if (sbn.packageName == packageName) return
         if (!prefs.getBoolean("island_enabled", true)) return
         val n = sbn.notification
         val extras = n.extras
