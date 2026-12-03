@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.os.Build
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -27,11 +28,32 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureSystemBars()
         buildScreen()
+    }
+
+    private fun configureSystemBars() {
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = 0
+    }
+
+    override fun onPause() {
+        prefs.edit().putBoolean("control_center_visible", false).apply()
+        sendBroadcast(Intent("com.dynamicisland.pro.CONTROL_CENTER_HIDDEN").setPackage(packageName))
+        super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        prefs.edit().putBoolean("control_center_visible", true).apply()
+        sendBroadcast(Intent("com.dynamicisland.pro.CONTROL_CENTER_VISIBLE").setPackage(packageName))
+        configureSystemBars()
         if (::notificationStatus.isInitialized) refreshPermissionStatus()
     }
 
@@ -43,7 +65,7 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(28), dp(20), dp(32))
+            setPadding(dp(20), dp(28), dp(20), dp(88))
         }
         content.addView(TextView(this).apply {
             text = "DYNAMIC ISLAND"
@@ -97,6 +119,8 @@ class MainActivity : Activity() {
             setTextColor(muted)
             setPadding(dp(4), dp(14), dp(4), 0)
         })
+        scroll.clipToPadding = false
+        scroll.isFillViewport = true
         scroll.addView(content)
         root.addView(scroll)
         setContentView(root)
