@@ -59,8 +59,8 @@ class IslandNotificationListener : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
             ?: "Notifikasi baru"
         if (body.isBlank()) return
-        latestTitle = title.take(48)
-        latestText = body.take(180)
+        latestTitle = IslandBehavior.notificationTitle(title)
+        latestText = IslandBehavior.notificationBody(body)
         latestPackage = sbn.packageName
         replyAction = n.actions?.firstOrNull { it.remoteInputs?.isNotEmpty() == true }
         expanded = prefs.getBoolean("auto_expand", false)
@@ -100,7 +100,7 @@ class IslandNotificationListener : NotificationListenerService() {
             root.translationY = 0f
         }
         if (!expanded) {
-            val seconds = prefs.getInt("popup_seconds", 5).coerceIn(2, 12)
+            val seconds = IslandBehavior.popupSeconds(prefs.getInt("popup_seconds", 5))
             handler.postDelayed(timeout, seconds * 1000L)
         }
     }
@@ -184,8 +184,8 @@ class IslandNotificationListener : NotificationListenerService() {
                 MotionEvent.ACTION_UP -> {
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
-                    val swiped = kotlin.math.abs(dx) > dp(48) || dy < -dp(48)
-                    if (swiped && prefs.getBoolean("swipe_dismiss", true)) {
+                    val swiped = IslandBehavior.shouldDismissSwipe(dx, dy, dp(48).toFloat(), prefs.getBoolean("swipe_dismiss", true))
+                    if (swiped) {
                         handler.removeCallbacks(timeout)
                         view.animate().alpha(0f).translationY(-dp(10).toFloat())
                             .setDuration(160).withEndAction { hideIsland() }.start()
@@ -198,7 +198,7 @@ class IslandNotificationListener : NotificationListenerService() {
                 else -> true
             }
         }
-        val width = dp(prefs.getInt("width_dp", 340).coerceIn(240, 380))
+        val width = dp(IslandBehavior.islandWidthDp(prefs.getInt("width_dp", 340)))
         layoutParams = WindowManager.LayoutParams(
             minOf(resources.displayMetrics.widthPixels - dp(32), width),
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -207,7 +207,7 @@ class IslandNotificationListener : NotificationListenerService() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(prefs.getInt("top_offset_dp", 34).coerceIn(0, 80))
+            y = dp(IslandBehavior.topOffsetDp(prefs.getInt("top_offset_dp", 34)))
         }
         island = root
     }
