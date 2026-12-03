@@ -80,8 +80,6 @@ class MainActivity : Activity() {
         addToggle(content, "Dynamic Island aktif", "Tampilkan island saat notifikasi masuk", "island_enabled", true)
         addToggle(content, "Swipe untuk menutup", "Geser pill untuk langsung menghilangkannya", "swipe_dismiss", true)
         addToggle(content, "Auto expand", "Buka detail otomatis untuk notifikasi yang masuk", "auto_expand", false)
-        addToggle(content, "Tampilkan kamera saat idle", "Pertahankan pill kecil ketika tidak ada notifikasi", "show_always", false)
-        addToggle(content, "Sembunyikan saat aplikasi dibuka", "Jangan tampilkan popup di atas aplikasi asal", "hide_foreground", true)
 
         section(content, "APPEARANCE & TIMING")
         addSlider(content, "Durasi popup", "popup_seconds", 2, 12, 5, " detik")
