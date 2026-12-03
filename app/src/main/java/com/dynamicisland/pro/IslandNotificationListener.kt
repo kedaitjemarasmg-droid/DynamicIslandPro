@@ -223,8 +223,8 @@ class IslandNotificationListener : NotificationListenerService() {
     }
 
     private fun updateWindowFlags() {
-        // Keep the overlay non-focusable so it never steals touch or keyboard focus from the foreground app.
-        layoutParams?.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        // Allow focus only in expanded mode so supported quick replies can receive keyboard input.
+        layoutParams?.flags = (if (expanded) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         try { island?.let { windowManager?.updateViewLayout(it, layoutParams) } } catch (_: Exception) {}
     }
 
