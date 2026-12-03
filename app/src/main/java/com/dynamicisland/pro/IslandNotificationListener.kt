@@ -3,6 +3,8 @@ package com.dynamicisland.pro
 import android.app.Notification
 import android.app.RemoteInput
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -40,6 +42,30 @@ class IslandNotificationListener : NotificationListenerService() {
     private val handler = Handler(Looper.getMainLooper())
     private val timeout = Runnable { hideIsland() }
     private val prefs by lazy { getSharedPreferences("island_settings", Context.MODE_PRIVATE) }
+    private val controlCenterReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                "com.dynamicisland.pro.CONTROL_CENTER_VISIBLE",
+                "com.dynamicisland.pro.CONTROL_CENTER_HIDDEN" -> hideIsland()
+            }
+        }
+    }
+    private var receiverRegistered = false
+
+    override fun onCreate() {
+        super.onCreate()
+        val filter = IntentFilter().apply {
+            addAction("com.dynamicisland.pro.CONTROL_CENTER_VISIBLE")
+            addAction("com.dynamicisland.pro.CONTROL_CENTER_HIDDEN")
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(controlCenterReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(controlCenterReceiver, filter)
+        }
+        receiverRegistered = true
+    }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onListenerConnected() {
@@ -50,6 +76,10 @@ class IslandNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         // Never show the app own foreground/service notification inside its own island.
         if (sbn.packageName == packageName) return
+        if (prefs.getBoolean("control_center_visible", false)) {
+            hideIsland()
+            return
+        }
         if (!prefs.getBoolean("island_enabled", true)) return
         val n = sbn.notification
         val extras = n.extras
@@ -263,6 +293,10 @@ class IslandNotificationListener : NotificationListenerService() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         hideIsland()
+        if (receiverRegistered) {
+            try { unregisterReceiver(controlCenterReceiver) } catch (_: Exception) {}
+            receiverRegistered = false
+        }
         super.onDestroy()
     }
 }
