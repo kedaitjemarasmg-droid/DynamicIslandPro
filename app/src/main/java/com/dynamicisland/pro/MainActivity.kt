@@ -3,23 +3,27 @@ package com.dynamicisland.pro
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
-import android.view.View
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
 
 class MainActivity : Activity() {
-    private var testPill: View? = null
+    private val prefs by lazy { getSharedPreferences("island_settings", MODE_PRIVATE) }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private val bg = 0xFF08090C.toInt()
+    private val panel = 0xFF15171D.toInt()
+    private val muted = 0xFF9BA1AD.toInt()
+    private lateinit var notificationStatus: TextView
+    private lateinit var overlayStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,135 +32,205 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        refreshPermissionStatus()
+        if (::notificationStatus.isInitialized) refreshPermissionStatus()
     }
-
-    private lateinit var notificationStatus: TextView
-    private lateinit var overlayStatus: TextView
 
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), dp(36), dp(24), dp(24))
-            setBackgroundColor(0xFF08090C.toInt())
+            setBackgroundColor(bg)
         }
-        root.addView(TextView(this).apply {
-            text = "DYNAMIC ISLAND PRO"
-            textSize = 23f
-            setTextColor(0xFFF5F5F7.toInt())
-            letterSpacing = .08f
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(28), dp(20), dp(32))
+        }
+        content.addView(TextView(this).apply {
+            text = "DYNAMIC ISLAND"
+            textSize = 11f
+            letterSpacing = .22f
+            setTextColor(0xFFBFC5D0.toInt())
         })
-        root.addView(TextView(this).apply {
-            text = "Obsidian • Adaptive camera layout"
+        content.addView(TextView(this).apply {
+            text = "Control Center"
+            textSize = 30f
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(5), 0, dp(4))
+        })
+        content.addView(TextView(this).apply {
+            text = "Atur perilaku, ukuran, dan tampilan island dari satu tempat."
             textSize = 13f
-            setTextColor(0xFF9DA3AE.toInt())
-            setPadding(0, dp(8), 0, dp(26))
+            setTextColor(muted)
+            setPadding(0, 0, 0, dp(20))
         })
+
         notificationStatus = statusLine()
         overlayStatus = statusLine()
-        root.addView(notificationStatus)
-        root.addView(overlayStatus)
-        root.addView(actionButton("BUKA IZIN AKSES NOTIFIKASI") {
+        content.addView(notificationStatus)
+        content.addView(overlayStatus)
+        content.addView(actionButton("AKTIFKAN AKSES NOTIFIKASI") {
             startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
         })
-        root.addView(actionButton("BUKA IZIN TAMPIL DI ATAS APLIKASI") {
+        content.addView(actionButton("AKTIFKAN IZIN TAMPIL DI ATAS APLIKASI") {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         })
-        root.addView(actionButton("▶  TEST PILL SEKARANG") { showTestPill() })
-        root.addView(actionButton("BUKA PENGATURAN APLIKASI") {
+
+        section(content, "INTERACTION")
+        addToggle(content, "Dynamic Island aktif", "Tampilkan island saat notifikasi masuk", "island_enabled", true)
+        addToggle(content, "Swipe untuk menutup", "Geser pill untuk langsung menghilangkannya", "swipe_dismiss", true)
+        addToggle(content, "Auto expand", "Buka detail otomatis untuk notifikasi yang masuk", "auto_expand", false)
+        addToggle(content, "Tampilkan kamera saat idle", "Pertahankan pill kecil ketika tidak ada notifikasi", "show_always", false)
+        addToggle(content, "Sembunyikan saat aplikasi dibuka", "Jangan tampilkan popup di atas aplikasi asal", "hide_foreground", true)
+
+        section(content, "APPEARANCE & TIMING")
+        addSlider(content, "Durasi popup", "popup_seconds", 2, 12, 5, " detik")
+        addSlider(content, "Lebar maksimum", "width_dp", 240, 380, 340, " dp")
+        addSlider(content, "Jarak dari atas", "top_offset_dp", 0, 80, 34, " dp")
+
+        section(content, "TOOLS")
+        content.addView(actionButton("▶  PREVIEW ISLAND") { previewPill() })
+        content.addView(actionButton("BUKA PENGATURAN SISTEM APLIKASI") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         })
-        root.addView(TextView(this).apply {
-            text = "Tekan TEST PILL. Jika pill contoh muncul, izin overlay berfungsi. Setelah itu kita uji penerimaan notifikasi WhatsApp."
-            textSize = 12f
-            setTextColor(0xFF9298A3.toInt())
-            setPadding(0, dp(22), 0, 0)
+        content.addView(TextView(this).apply {
+            text = "Pengaturan disimpan otomatis di perangkat. Beberapa perubahan perilaku diterapkan pada notifikasi berikutnya."
+            textSize = 11f
+            setTextColor(muted)
+            setPadding(dp(4), dp(14), dp(4), 0)
         })
+        scroll.addView(content)
+        root.addView(scroll)
         setContentView(root)
+        refreshPermissionStatus()
+    }
+
+    private fun section(parent: LinearLayout, title: String) {
+        parent.addView(TextView(this).apply {
+            text = title
+            textSize = 11f
+            letterSpacing = .14f
+            setTextColor(0xFFB9C0CC.toInt())
+            setPadding(dp(3), dp(22), 0, dp(10))
+        })
     }
 
     private fun statusLine() = TextView(this).apply {
-        textSize = 14f
+        textSize = 12f
         setPadding(dp(14), dp(12), dp(14), dp(12))
         setTextColor(Color.WHITE)
-        background = GradientDrawable().apply {
-            setColor(0xFF191C23.toInt())
-            cornerRadius = dp(14).toFloat()
-        }
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
+        background = rounded(panel, 14)
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
     }
 
     private fun refreshPermissionStatus() {
-        if (!::notificationStatus.isInitialized) return
         val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-            ?.split(":")
-            ?.any { it.contains(packageName) } == true
+            ?.split(":")?.any { it.contains(packageName) } == true
         val overlay = Settings.canDrawOverlays(this)
-        notificationStatus.text = (if (enabled) "●  AKSES NOTIFIKASI: AKTIF" else "○  AKSES NOTIFIKASI: BELUM AKTIF")
-        notificationStatus.setTextColor(if (enabled) 0xFF8FE0B0.toInt() else 0xFFFFB4A9.toInt())
-        overlayStatus.text = (if (overlay) "●  IZIN OVERLAY: AKTIF" else "○  IZIN OVERLAY: BELUM AKTIF")
-        overlayStatus.setTextColor(if (overlay) 0xFF8FE0B0.toInt() else 0xFFFFB4A9.toInt())
+        notificationStatus.text = (if (enabled) "●  AKSES NOTIFIKASI AKTIF" else "○  AKSES NOTIFIKASI BELUM AKTIF")
+        notificationStatus.setTextColor(if (enabled) 0xFF91D9B0.toInt() else 0xFFFFB4A9.toInt())
+        overlayStatus.text = (if (overlay) "●  IZIN OVERLAY AKTIF" else "○  IZIN OVERLAY BELUM AKTIF")
+        overlayStatus.setTextColor(if (overlay) 0xFF91D9B0.toInt() else 0xFFFFB4A9.toInt())
     }
 
-    private fun showTestPill() {
-        if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Izin tampil di atas aplikasi belum aktif", Toast.LENGTH_LONG).show()
-            return
+    private fun addToggle(parent: LinearLayout, title: String, subtitle: String, key: String, default: Boolean) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(12), dp(12))
+            background = rounded(panel, 16)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
         }
-        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        testPill?.let { try { wm.removeView(it) } catch (_: Exception) {} }
-        val pill = TextView(this).apply {
-            text = "●  DYNAMIC ISLAND PRO  ·  TEST BERHASIL"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(TextView(this).apply {
+            text = title
+            textSize = 14f
             setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(dp(22), dp(15), dp(22), dp(15))
-            background = GradientDrawable().apply {
-                setColor(0xFF090A0D.toInt())
-                cornerRadius = dp(28).toFloat()
-                setStroke(dp(1), 0xFF777D89.toInt())
-            }
-            elevation = dp(12).toFloat()
-            setOnClickListener {
-                try { wm.removeView(this) } catch (_: Exception) {}
-                testPill = null
-            }
+        })
+        labels.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 11f
+            setTextColor(muted)
+            setPadding(0, dp(3), dp(6), 0)
+        })
+        row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        val toggle = Switch(this).apply {
+            isChecked = prefs.getBoolean(key, default)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
         }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(70)
+        row.addView(toggle)
+        parent.addView(row)
+    }
+
+    private fun addSlider(parent: LinearLayout, title: String, key: String, min: Int, max: Int, default: Int, unit: String) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(11), dp(14), dp(8))
+            background = rounded(panel, 16)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
         }
-        try {
-            wm.addView(pill, params)
-            testPill = pill
-            Toast.makeText(this, "Test pill ditampilkan. Ketuk pill untuk menutup.", Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Overlay gagal: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        val label = TextView(this).apply { textSize = 13f; setTextColor(Color.WHITE) }
+        card.addView(label)
+        val seek = SeekBar(this).apply {
+            max = max - min
+            progress = (prefs.getInt(key, default).coerceIn(min, max) - min)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val value = min + progress
+                    label.text = "$title  ·  $value$unit"
+                    if (fromUser) prefs.edit().putInt(key, value).apply()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
         }
+        label.text = "$title  ·  ${min + seek.progress}$unit"
+        card.addView(seek)
+        parent.addView(card)
+    }
+
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
     }
 
     private fun actionButton(label: String, action: () -> Unit) = Button(this).apply {
         text = label
+        textSize = 11f
         isAllCaps = false
-        setTextColor(0xFFFFFFFF.toInt())
-        setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF242832.toInt()))
+        setTextColor(Color.WHITE)
+        setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF252A34.toInt()))
         setOnClickListener { action() }
-        layoutParams = LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(12) }
+        layoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) }
     }
 
-    override fun onDestroy() {
-        testPill?.let {
-            try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it) } catch (_: Exception) {}
+    private fun previewPill() {
+        if (!Settings.canDrawOverlays(this)) {
+            android.widget.Toast.makeText(this, "Aktifkan izin overlay terlebih dahulu", android.widget.Toast.LENGTH_LONG).show()
+            return
         }
-        testPill = null
-        super.onDestroy()
+        val wm = getSystemService(WINDOW_SERVICE) as android.view.WindowManager
+        val pill = TextView(this).apply {
+            text = "●  Dynamic Island Pro"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(22), dp(13), dp(22), dp(13))
+            background = GradientDrawable().apply {
+                setColor(0xFF090A0D.toInt()); cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), 0xFF555B66.toInt())
+            }
+            setOnClickListener { try { wm.removeView(this) } catch (_: Exception) {} }
+        }
+        val params = android.view.WindowManager.LayoutParams(
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT,
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT,
+            android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            android.graphics.PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(prefs.getInt("top_offset_dp", 34)) }
+        try { wm.addView(pill, params) } catch (_: Exception) {
+            android.widget.Toast.makeText(this, "Preview gagal ditampilkan", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 }
